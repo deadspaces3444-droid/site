@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Лента{% endblock %}
+{% block content %}
+<h1 class="page-title">Лента</h1>
+<p class="muted">Посты ваших друзей и ваши собственные.</p>
+
+<div class="post-form card">
+  <form method="post" action="{{ url_for('create_post') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <textarea name="body" rows="3" maxlength="2000" placeholder="Поделитесь новостью..." required></textarea>
+    <button class="btn primary" type="submit">Опубликовать</button>
+  </form>
+</div>
+
+{% if posts %}
+  <div class="posts">
+  {% for post in posts %}
+    <article class="post card">
+      <div class="post-head">
+        <a href="{{ url_for('profile', username=post.author.username) }}">
+          {% if post.author.avatar_filename %}
+            <img class="avatar" src="{{ url_for('static', filename='uploads/avatars/' + post.author.avatar_filename) }}" alt="">
+          {% else %}
+            <span class="avatar" style="background:{{ post.author.avatar_color }}">
+              {{ post.author.full_name[:1].upper() if post.author.full_name else post.author.username[:1].upper() }}
+            </span>
+          {% endif %}
+        </a>
+        <div>
+          <a class="post-author" href="{{ url_for('profile', username=post.author.username) }}">
+            {{ post.author.full_name or post.author.username }}
+          </a>
+          <div class="muted small">{{ post.author.location }}{% if post.author.location %} · {% endif %}{{ post.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
+        </div>
+      </div>
+      <p class="post-body">{{ post.body }}</p>
+      <div class="post-foot">
+        <a class="muted small" href="{{ url_for('post_detail', post_id=post.id) }}">💬 Комментарии ({{ post.comments.count() }})</a>
+        {% if post.author_id == current_user.id or current_user.is_admin %}
+        <form method="post" action="{{ url_for('delete_post', post_id=post.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn danger ghost sm" type="submit">Удалить</button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="empty card">У вас пока нет друзей с постами. Найдите людей на странице «Люди».</div>
+{% endif %}
+{% endblock %}

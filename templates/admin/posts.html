@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Админка · Посты{% endblock %}
+{% block content %}
+<h1 class="page-title">Модерация постов</h1>
+
+<nav class="admin-nav">
+  <a class="btn sm" href="{{ url_for('admin_dashboard') }}">Обзор</a>
+  <a class="btn sm" href="{{ url_for('admin_users') }}">Пользователи</a>
+  <a class="btn sm" href="{{ url_for('admin_geo') }}">География</a>
+  <a class="btn sm primary" href="{{ url_for('admin_posts') }}">Посты</a>
+</nav>
+
+{% if posts %}
+  {% for post in posts %}
+  <div class="card">
+    <div class="post-head">
+      <div>
+        <a class="post-author" href="{{ url_for('profile', username=post.author.username) }}">{{ post.author.full_name or post.author.username }}</a>
+        <div class="muted small">{{ post.created_at.strftime('%d.%m.%Y %H:%M') }} · <a href="{{ url_for('post_detail', post_id=post.id) }}">комментарии ({{ post.comments.count() }})</a></div>
+      </div>
+    </div>
+    <p class="post-body">{{ post.body }}</p>
+    <form method="post" action="{{ url_for('admin_delete_post', post_id=post.id) }}"
+          onsubmit="return confirm('Удалить этот пост?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn sm danger" type="submit">Удалить пост</button>
+    </form>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="empty card">Постов нет.</div>
+{% endif %}
+{% endblock %}

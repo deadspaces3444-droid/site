@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Соцсеть{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if current_user.is_authenticated %}
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('feed') }}">🌐 Города</a>
+      <nav class="nav">
+        <a href="{{ url_for('feed') }}">Лента</a>
+        <a href="{{ url_for('people') }}">Люди</a>
+        <a href="{{ url_for('friends') }}">Друзья</a>
+        <a href="{{ url_for('messages') }}" class="nav-messages">Сообщения{% if unread_messages %} <span class="nav-badge">{{ unread_messages }}</span>{% endif %}</a>
+        {% if current_user.is_admin %}<a href="{{ url_for('admin_dashboard') }}">Админка</a>{% endif %}
+        <a href="{{ url_for('profile', username=current_user.username) }}">Профиль</a>
+        <a href="{{ url_for('settings') }}">Настройки</a>
+        <a class="logout" href="{{ url_for('logout') }}">Выйти</a>
+      </nav>
+    </div>
+  </header>
+  {% endif %}
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-wrap">
+          {% for category, msg in messages %}
+            <div class="flash flash-{{ category }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Админка{% endblock %}
+{% block content %}
+<h1 class="page-title">Админ-панель</h1>
+
+<nav class="admin-nav">
+  <a class="btn sm primary" href="{{ url_for('admin_dashboard') }}">Обзор</a>
+  <a class="btn sm" href="{{ url_for('admin_users') }}">Пользователи</a>
+  <a class="btn sm" href="{{ url_for('admin_geo') }}">География</a>
+  <a class="btn sm" href="{{ url_for('admin_posts') }}">Посты</a>
+</nav>
+
+<div class="stat-grid">
+  <div class="stat card"><div class="stat-num">{{ stats.users }}</div><div class="muted small">Пользователей</div></div>
+  <div class="stat card"><div class="stat-num">{{ stats.posts }}</div><div class="muted small">Постов</div></div>
+  <div class="stat card"><div class="stat-num">{{ stats.comments }}</div><div class="muted small">Комментариев</div></div>
+  <div class="stat card"><div class="stat-num">{{ stats.messages }}</div><div class="muted small">Сообщений</div></div>
+  <div class="stat card"><div class="stat-num">{{ stats.regions }}</div><div class="muted small">Регионов</div></div>
+  <div class="stat card"><div class="stat-num">{{ stats.areas }}</div><div class="muted small">Областей</div></div>
+  <div class="stat card"><div class="stat-num">{{ stats.cities }}</div><div class="muted small">Городов</div></div>
+</div>
+
+<h2 class="section-title">Последние зарегистрированные</h2>
+<div class="card">
+  <table class="table">
+    <tr><th>Пользователь</th><th>Email</th><th>Город</th><th>Регистрация</th><th>Роль</th></tr>
+    {% for u in recent_users %}
+    <tr>
+      <td><a href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a></td>
+      <td class="muted small">{{ u.email }}</td>
+      <td class="muted small">{{ u.location or '—' }}</td>
+      <td class="muted small">{{ u.created_at.strftime('%d.%m.%Y') }}</td>
+      <td>{% if u.is_admin %}<span class="badge ok">админ</span>{% else %}<span class="muted small">—</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

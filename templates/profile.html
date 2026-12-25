@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ user.full_name or user.username }}{% endblock %}
+{% block content %}
+<div class="profile-header card">
+  {% if user.avatar_filename %}
+    <img class="avatar lg" src="{{ url_for('static', filename='uploads/avatars/' + user.avatar_filename) }}" alt="">
+  {% else %}
+    <div class="avatar lg" style="background:{{ user.avatar_color }}">
+      {{ (user.full_name[:1] if user.full_name else user.username[:1])|upper }}
+    </div>
+  {% endif %}
+  <div class="profile-meta">
+    <h1>{{ user.full_name or user.username }}</h1>
+    <div class="muted">@{{ user.username }}</div>
+    {% if user.location %}<div class="muted">📍 {{ user.location }}</div>{% endif %}
+    {% if user.bio %}<p class="bio">{{ user.bio }}</p>{% endif %}
+    <div class="muted small">Друзей: {{ friends|length }} · С нами с {{ user.created_at.strftime('%d.%m.%Y') }}</div>
+  </div>
+  <div class="profile-actions">
+    {% if status == 'self' %}
+      <a class="btn" href="{{ url_for('settings') }}">Редактировать</a>
+    {% elif status == 'none' %}
+      <form method="post" action="{{ url_for('friend_request', user_id=user.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn primary" type="submit">Добавить в друзья</button>
+      </form>
+    {% elif status == 'pending_sent' %}
+      <span class="badge">Заявка отправлена</span>
+    {% elif status == 'pending_received' %}
+      <form method="post" action="{{ url_for('friend_accept', user_id=user.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn primary" type="submit">Принять заявку</button>
+      </form>
+    {% elif status == 'accepted' %}
+      <span class="badge ok">В друзьях</span>
+      <a class="btn primary" href="{{ url_for('message_thread', user_id=user.id) }}">Написать сообщение</a>
+      <form method="post" action="{{ url_for('friend_remove', user_id=user.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn ghost" type="submit">Удалить из друзей</button>
+      </form>
+    {% endif %}
+    {% if status != 'self' %}
+      <a class="btn" href="{{ url_for('message_thread', user_id=user.id) }}">Сообщение</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if friends %}
+<h2 class="section-title">Друзья</h2>
+<div class="user-grid">
+  {% for f in friends %}
+  <a class="user-chip" href="{{ url_for('profile', username=f.username) }}">
+    <span class="avatar sm" style="background:{{ f.avatar_color }}">{{ (f.full_name[:1] if f.full_name else f.username[:1])|upper }}</span>
+    <span>{{ f.full_name or f.username }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2 class="section-title">Посты</h2>
+{% if posts %}
+  <div class="posts">
+  {% for post in posts %}
+    <article class="post card">
+      <div class="post-head">
+        <span class="avatar" style="background:{{ user.avatar_color }}">{{ (user.full_name[:1] if user.full_name else user.username[:1])|upper }}</span>
+        <div>
+          <span class="post-author">{{ user.full_name or user.username }}</span>
+          <div class="muted small">{{ post.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
+        </div>
+      </div>
+      <p class="post-body">{{ post.body }}</p>
+      <div class="post-foot">
+        <a class="muted small" href="{{ url_for('post_detail', post_id=post.id) }}">💬 Комментарии ({{ post.comments.count() }})</a>
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="empty card">Постов пока нет.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+app.db
+static/uploads/avatars/*
+!static/uploads/avatars/.gitkeep

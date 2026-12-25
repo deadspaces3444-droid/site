@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar_link %}
+{% block title %}Сообщения{% endblock %}
+{% block content %}
+<h1 class="page-title">Сообщения</h1>
+<p class="muted">Личные диалоги. Чтобы начать новый — откройте профиль человека и нажмите «Написать сообщение».</p>
+
+{% if threads %}
+  {% for t in threads %}
+    <a class="thread-row card" href="{{ url_for('message_thread', user_id=t.user.id) }}">
+      {{ avatar_link(t.user, 'sm') }}
+      <div class="thread-info">
+        <div class="thread-name">
+          {{ t.user.full_name or t.user.username }}
+          {% if t.unread %}<span class="nav-badge">{{ t.unread }}</span>{% endif %}
+        </div>
+        <div class="muted small thread-preview">
+          {% if t.last.sender_id == current_user.id %}Вы: {% endif %}{{ t.last.body[:80] }}
+        </div>
+      </div>
+      <div class="muted small thread-time">{{ t.last.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
+    </a>
+  {% endfor %}
+{% else %}
+  <div class="empty card">У вас пока нет сообщений. Найдите собеседника в разделе «Люди».</div>
+{% endif %}
+{% endblock %}

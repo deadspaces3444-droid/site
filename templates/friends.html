@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Друзья{% endblock %}
+{% block content %}
+<h1 class="page-title">Друзья</h1>
+
+{% if incoming %}
+<h2 class="section-title">Входящие заявки</h2>
+<div class="user-grid">
+  {% for u in incoming %}
+  <div class="user-card card">
+    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ url_for('profile', username=u.username) }}">
+      {{ (u.full_name[:1] if u.full_name else u.username[:1])|upper }}
+    </a>
+    <a class="user-name" href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+    <div class="user-card-actions">
+      <form method="post" action="{{ url_for('friend_accept', user_id=u.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn primary sm" type="submit">Принять</button>
+      </form>
+      <form method="post" action="{{ url_for('friend_decline', user_id=u.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn ghost sm" type="submit">Отклонить</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if outgoing %}
+<h2 class="section-title">Исходящие заявки</h2>
+<div class="user-grid">
+  {% for u in outgoing %}
+  <div class="user-card card">
+    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ url_for('profile', username=u.username) }}">
+      {{ (u.full_name[:1] if u.full_name else u.username[:1])|upper }}
+    </a>
+    <a class="user-name" href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+    <div class="muted small">Ожидает подтверждения</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2 class="section-title">Мои друзья ({{ accepted|length }})</h2>
+{% if accepted %}
+<div class="user-grid">
+  {% for u in accepted %}
+  <div class="user-card card">
+    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ url_for('profile', username=u.username) }}">
+      {{ (u.full_name[:1] if u.full_name else u.username[:1])|upper }}
+    </a>
+    <a class="user-name" href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+    {% if u.location %}<div class="muted small">📍 {{ u.location }}</div>{% endif %}
+    <div class="user-card-actions">
+      <form method="post" action="{{ url_for('friend_remove', user_id=u.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn ghost sm" type="submit">Удалить</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty card">У вас пока нет друзей. Найдите их на странице «Люди».</div>
+{% endif %}
+{% endblock %}

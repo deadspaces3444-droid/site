@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Админка · География{% endblock %}
+{% block content %}
+<h1 class="page-title">География</h1>
+
+<nav class="admin-nav">
+  <a class="btn sm" href="{{ url_for('admin_dashboard') }}">Обзор</a>
+  <a class="btn sm" href="{{ url_for('admin_users') }}">Пользователи</a>
+  <a class="btn sm primary" href="{{ url_for('admin_geo') }}">География</a>
+  <a class="btn sm" href="{{ url_for('admin_posts') }}">Посты</a>
+</nav>
+
+<div class="grid-3">
+  <div class="card">
+    <h3 class="mt0">Добавить регион</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="add_region">
+      <label>Название<input type="text" name="name" required placeholder="Например: Уральский ФО"></label>
+      <button class="btn primary sm" type="submit">Добавить</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3 class="mt0">Добавить область</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="add_area">
+      <label>Регион
+        <select name="region_id" required>
+          {% for r in regions %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Название<input type="text" name="name" required placeholder="Например: Свердловская обл."></label>
+      <button class="btn primary sm" type="submit">Добавить</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3 class="mt0">Добавить город</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="add_city">
+      <label>Область
+        <select name="area_id" required>
+          {% for r in regions %}{% for a in r.areas %}<option value="{{ a.id }}">{{ a.name }} ({{ r.name }})</option>{% endfor %}{% endfor %}
+        </select>
+      </label>
+      <label>Название<input type="text" name="name" required placeholder="Например: Екатеринбург"></label>
+      <button class="btn primary sm" type="submit">Добавить</button>
+    </form>
+  </div>
+</div>
+
+<h2 class="section-title">Текущая структура</h2>
+{% for r in regions %}
+<div class="card">
+  <strong>{{ r.name }}</strong>
+  {% for a in r.areas %}
+    <div class="geo-row">
+      <div class="muted small">{{ a.name }}</div>
+      <div class="city-list">
+        {% for c in a.cities %}
+        <span class="city-pill">{{ c.name }}
+          <form method="post" class="inline-form" onsubmit="return confirm('Удалить город {{ c.name }}?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="delete_city">
+            <input type="hidden" name="city_id" value="{{ c.id }}">
+            <button class="pill-x" type="submit" title="Удалить город">×</button>
+          </form>
+        </span>
+        {% else %}<span class="muted small">городов нет</span>{% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

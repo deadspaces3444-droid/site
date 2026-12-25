@@ -1,0 +1,10 @@
+{% macro avatar(user, cls='') %}
+  {% if user.avatar_filename %}
+    <img class="avatar {{ cls }}" src="{{ url_for('static', filename='uploads/avatars/' + user.avatar_filename) }}" alt="{{ user.full_name or user.username }}">
+  {% else %}
+    <span class="avatar {{ cls }}" style="background:{{ user.avatar_color }}">{{ (user.full_name[:1] if user.full_name else user.username[:1])|upper }}</span>
+  {% endif %}
+{% endmacro %}
+{% macro avatar_link(user, cls='') %}
+  <a href="{{ url_for('profile', username=user.username) }}">{{ avatar(user, cls) }}</a>
+{% endmacro %}

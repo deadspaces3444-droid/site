@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Регистрация{% endblock %}
+{% block content %}
+<div class="auth-card wide">
+  <h1>Регистрация</h1>
+  <p class="muted">Создайте аккаунт, укажите свой регион, область и город — и сайт станет доступен.</p>
+  <form method="post" action="{{ url_for('register') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="grid-2">
+      <label>Логин
+        <input type="text" name="username" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" required>
+      </label>
+      <label>Имя
+        <input type="text" name="first_name">
+      </label>
+      <label>Фамилия
+        <input type="text" name="last_name">
+      </label>
+    </div>
+    <label>Пароль (минимум 6 символов)
+      <input type="password" name="password" required>
+    </label>
+
+    <fieldset class="geo">
+      <legend>Местоположение</legend>
+      <div class="grid-3">
+        <label>Регион
+          <select id="region" name="region_id" required>
+            <option value="">— выберите —</option>
+            {% for r in regions %}
+            <option value="{{ r.id }}">{{ r.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Область / субъект
+          <select id="area" name="area_id" required disabled>
+            <option value="">— сначала регион —</option>
+          </select>
+        </label>
+        <label>Город
+          <select id="city" name="city_id" required disabled>
+            <option value="">— сначала область —</option>
+          </select>
+        </label>
+      </div>
+    </fieldset>
+
+    <button class="btn primary" type="submit">Зарегистрироваться</button>
+  </form>
+  <p class="muted">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войдите</a></p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function bindCascading(regionSel, areaSel, citySel) {
+    regionSel.addEventListener('change', function () {
+      const regionId = this.value;
+      areaSel.innerHTML = '<option value="">— выберите —</option>';
+      citySel.innerHTML = '<option value="">— сначала область —</option>';
+      citySel.disabled = true;
+      if (!regionId) { areaSel.disabled = true; return; }
+      fetch('/api/areas/' + regionId).then(r => r.json()).then(data => {
+        data.areas.forEach(a => {
+          const o = document.createElement('option');
+          o.value = a.id; o.textContent = a.name; areaSel.appendChild(o);
+        });
+        areaSel.disabled = false;
+      });
+    });
+    areaSel.addEventListener('change', function () {
+      const areaId = this.value;
+      citySel.innerHTML = '<option value="">— выберите —</option>';
+      if (!areaId) { citySel.disabled = true; return; }
+      fetch('/api/cities/' + areaId).then(r => r.json()).then(data => {
+        data.cities.forEach(c => {
+          const o = document.createElement('option');
+          o.value = c.id; o.textContent = c.name; citySel.appendChild(o);
+        });
+        citySel.disabled = false;
+      });
+    });
+  }
+  bindCascading(
+    document.getElementById('region'),
+    document.getElementById('area'),
+    document.getElementById('city')
+  );
+</script>
+{% endblock %}
