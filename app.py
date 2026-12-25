@@ -25,7 +25,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
-from config import Config
+from config import APP_NAME, VERSION, Config
 from extensions import db, login_manager
 from models import Area, City, Comment, Friendship, Message, Post, Region, User
 
@@ -112,6 +112,8 @@ def inject_helpers():
         "unread_messages": unread,
         "auth_token": getattr(g, "auth_token", None) or "",
         "link": url_with_token,
+        "app_version": VERSION,
+        "app_name": APP_NAME,
     }
 
 
@@ -360,6 +362,12 @@ def api_cities(area_id):
 # ---------------------------------------------------------------------------
 # Аутентификация
 # ---------------------------------------------------------------------------
+@app.route("/health")
+def health():
+    """Проверка живости сервиса. Доступна без авторизации."""
+    return jsonify(status="ok", app=APP_NAME, version=VERSION)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:

@@ -224,3 +224,14 @@ label.checkbox input { width: auto; margin: 0; }
 .inline-form { display: inline; }
 .pill-x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0; line-height: 1; }
 .pill-x:hover { color: var(--danger); }
+
+/* Футер с версией */
+.footer {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}

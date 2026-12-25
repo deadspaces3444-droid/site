@@ -2,6 +2,10 @@ import os
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
+# Версия приложения. Первый публичный релиз.
+VERSION = "0.0.1"
+APP_NAME = "Города"
+
 
 def _secret_key():
     """Секретный ключ берём из окружения, иначе генерируем и храним в файле.
