@@ -4,8 +4,10 @@
 <div class="auth-card wide">
   <h1>Регистрация</h1>
   <p class="muted">Создайте аккаунт, укажите свой регион, область и город — и сайт станет доступен.</p>
-  <form method="post" action="{{ url_for('register') }}">
+  <div id="reg-error" class="flash flash-error" style="display:none"></div>
+  <form method="post" action="{{ link('register') }}" id="reg-form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
     <div class="grid-2">
       <label>Логин
         <input type="text" name="username" required>
@@ -48,13 +50,14 @@
       </div>
     </fieldset>
 
-    <button class="btn primary" type="submit">Зарегистрироваться</button>
+    <button class="btn primary" type="submit" id="reg-btn">Зарегистрироваться</button>
   </form>
-  <p class="muted">Уже есть аккаунт? <a href="{{ url_for('login') }}">Войдите</a></p>
+  <p class="muted">Уже есть аккаунт? <a href="{{ link('login') }}">Войдите</a></p>
 </div>
 {% endblock %}
 {% block scripts %}
 <script>
+  var AUTH_Q = {{ ('?auth=' + auth_token)|tojson if auth_token else '""' }};
   function bindCascading(regionSel, areaSel, citySel) {
     regionSel.addEventListener('change', function () {
       const regionId = this.value;
@@ -62,7 +65,7 @@
       citySel.innerHTML = '<option value="">— сначала область —</option>';
       citySel.disabled = true;
       if (!regionId) { areaSel.disabled = true; return; }
-      fetch('/api/areas/' + regionId).then(r => r.json()).then(data => {
+      fetch('/api/areas/' + regionId + AUTH_Q).then(r => r.json()).then(data => {
         data.areas.forEach(a => {
           const o = document.createElement('option');
           o.value = a.id; o.textContent = a.name; areaSel.appendChild(o);
@@ -74,7 +77,7 @@
       const areaId = this.value;
       citySel.innerHTML = '<option value="">— выберите —</option>';
       if (!areaId) { citySel.disabled = true; return; }
-      fetch('/api/cities/' + areaId).then(r => r.json()).then(data => {
+      fetch('/api/cities/' + areaId + AUTH_Q).then(r => r.json()).then(data => {
         data.cities.forEach(c => {
           const o = document.createElement('option');
           o.value = c.id; o.textContent = c.name; citySel.appendChild(o);
@@ -88,5 +91,39 @@
     document.getElementById('area'),
     document.getElementById('city')
   );
+
+  // Отправка через fetch: ошибки показываются прямо на странице,
+  // вместо молчаливой перезагрузки формы.
+  (function () {
+    var form = document.getElementById('reg-form');
+    var btn = document.getElementById('reg-btn');
+    var errBox = document.getElementById('reg-error');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      errBox.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Создаём аккаунт...';
+      fetch(form.getAttribute('action'), {
+        method: 'POST',
+        body: new FormData(form),
+        credentials: 'same-origin',
+        redirect: 'follow',
+        headers: { 'X-Requested-With': 'fetch' }
+      }).then(function (resp) {
+        if (resp.ok || resp.redirected) { window.location.href = resp.url || '/feed'; return null; }
+        return resp.text().then(function (t) {
+          var m = t.match(/<p class="muted">([^<]*)/);
+          errBox.textContent = m ? m[1] : ('Ошибка регистрации (код ' + resp.status + ')');
+          errBox.style.display = 'block';
+          btn.disabled = false; btn.textContent = 'Зарегистрироваться';
+        });
+      }).catch(function (err) {
+        errBox.textContent = 'Не удалось связаться с сервером: ' + err.message;
+        errBox.style.display = 'block';
+        btn.disabled = false; btn.textContent = 'Зарегистрироваться';
+      });
+    });
+  })();
 </script>
 {% endblock %}

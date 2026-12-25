@@ -8,17 +8,19 @@
 <div class="user-grid">
   {% for u in incoming %}
   <div class="user-card card">
-    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ url_for('profile', username=u.username) }}">
+    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ link('profile', username=u.username) }}">
       {{ (u.full_name[:1] if u.full_name else u.username[:1])|upper }}
     </a>
-    <a class="user-name" href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+    <a class="user-name" href="{{ link('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
     <div class="user-card-actions">
-      <form method="post" action="{{ url_for('friend_accept', user_id=u.id) }}">
+      <form method="post" action="{{ link('friend_accept', user_id=u.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
         <button class="btn primary sm" type="submit">Принять</button>
       </form>
-      <form method="post" action="{{ url_for('friend_decline', user_id=u.id) }}">
+      <form method="post" action="{{ link('friend_decline', user_id=u.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
         <button class="btn ghost sm" type="submit">Отклонить</button>
       </form>
     </div>
@@ -32,10 +34,10 @@
 <div class="user-grid">
   {% for u in outgoing %}
   <div class="user-card card">
-    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ url_for('profile', username=u.username) }}">
+    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ link('profile', username=u.username) }}">
       {{ (u.full_name[:1] if u.full_name else u.username[:1])|upper }}
     </a>
-    <a class="user-name" href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+    <a class="user-name" href="{{ link('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
     <div class="muted small">Ожидает подтверждения</div>
   </div>
   {% endfor %}
@@ -47,14 +49,15 @@
 <div class="user-grid">
   {% for u in accepted %}
   <div class="user-card card">
-    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ url_for('profile', username=u.username) }}">
+    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ link('profile', username=u.username) }}">
       {{ (u.full_name[:1] if u.full_name else u.username[:1])|upper }}
     </a>
-    <a class="user-name" href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+    <a class="user-name" href="{{ link('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
     {% if u.location %}<div class="muted small">📍 {{ u.location }}</div>{% endif %}
     <div class="user-card-actions">
-      <form method="post" action="{{ url_for('friend_remove', user_id=u.id) }}">
+      <form method="post" action="{{ link('friend_remove', user_id=u.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
         <button class="btn ghost sm" type="submit">Удалить</button>
       </form>
     </div>

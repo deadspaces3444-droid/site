@@ -4,17 +4,66 @@
 <div class="auth-card">
   <h1>Вход</h1>
   <p class="muted">Войдите в свой аккаунт. Доступ на сайт только для зарегистрированных пользователей.</p>
-  <form method="post" action="{{ url_for('login') }}">
+  <div id="login-error" class="flash flash-error" style="display:none"></div>
+  <form method="post" action="{{ link('login') }}" id="login-form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
     <label>Логин или email
-      <input type="text" name="identifier" required autofocus>
+      <input type="text" name="identifier" required autofocus autocomplete="username">
     </label>
     <label>Пароль
-      <input type="password" name="password" required>
+      <input type="password" name="password" required autocomplete="current-password">
     </label>
-    <button class="btn primary" type="submit">Войти</button>
+    <button class="btn primary" type="submit" id="login-btn">Войти</button>
   </form>
-  <p class="muted">Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрируйтесь</a></p>
+  <p class="muted">Нет аккаунта? <a href="{{ link('register') }}">Зарегистрируйтесь</a></p>
   <p class="muted small">Демо: <code>alex</code> / <code>password123</code></p>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById('login-form');
+  var btn = document.getElementById('login-btn');
+  var errBox = document.getElementById('login-error');
+  if (!form) return;
+
+  function showError(text) {
+    errBox.textContent = text;
+    errBox.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Войти';
+  }
+
+  // Отправляем форму через fetch: так мы точно увидим ответ сервера,
+  // даже если прокси превью что-то переписывает в обычном submit.
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    errBox.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Входим...';
+
+    var data = new FormData(form);
+    fetch(form.getAttribute('action'), {
+      method: 'POST',
+      body: data,
+      credentials: 'same-origin',
+      redirect: 'follow',
+      headers: { 'X-Requested-With': 'fetch' }
+    }).then(function (resp) {
+      // Успешный вход -> сервер отдаёт ленту (200 на /feed)
+      if (resp.redirected || resp.ok) {
+        window.location.href = resp.url || '/feed';
+        return null;
+      }
+      return resp.text().then(function (t) {
+        var m = t.match(/<p class="muted">([^<]*)/);
+        showError(m ? m[1] : ('Ошибка входа (код ' + resp.status + ')'));
+      });
+    }).catch(function (err) {
+      showError('Не удалось связаться с сервером: ' + err.message);
+    });
+  });
+})();
+</script>
 {% endblock %}

@@ -5,6 +5,7 @@
     <span class="avatar {{ cls }}" style="background:{{ user.avatar_color }}">{{ (user.full_name[:1] if user.full_name else user.username[:1])|upper }}</span>
   {% endif %}
 {% endmacro %}
-{% macro avatar_link(user, cls='') %}
-  <a href="{{ url_for('profile', username=user.username) }}">{{ avatar(user, cls) }}</a>
+{# avatar_link принимает готовый href, потому что импортируется без контекста #}
+{% macro avatar_link(user, cls='', href='#') %}
+  <a href="{{ href }}">{{ avatar(user, cls) }}</a>
 {% endmacro %}

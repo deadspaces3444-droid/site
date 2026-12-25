@@ -4,10 +4,10 @@
 <h1 class="page-title">География</h1>
 
 <nav class="admin-nav">
-  <a class="btn sm" href="{{ url_for('admin_dashboard') }}">Обзор</a>
-  <a class="btn sm" href="{{ url_for('admin_users') }}">Пользователи</a>
-  <a class="btn sm primary" href="{{ url_for('admin_geo') }}">География</a>
-  <a class="btn sm" href="{{ url_for('admin_posts') }}">Посты</a>
+  <a class="btn sm" href="{{ link('admin_dashboard') }}">Обзор</a>
+  <a class="btn sm" href="{{ link('admin_users') }}">Пользователи</a>
+  <a class="btn sm primary" href="{{ link('admin_geo') }}">География</a>
+  <a class="btn sm" href="{{ link('admin_posts') }}">Посты</a>
 </nav>
 
 <div class="grid-3">
@@ -15,6 +15,7 @@
     <h3 class="mt0">Добавить регион</h3>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
       <input type="hidden" name="action" value="add_region">
       <label>Название<input type="text" name="name" required placeholder="Например: Уральский ФО"></label>
       <button class="btn primary sm" type="submit">Добавить</button>
@@ -24,6 +25,7 @@
     <h3 class="mt0">Добавить область</h3>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
       <input type="hidden" name="action" value="add_area">
       <label>Регион
         <select name="region_id" required>
@@ -38,6 +40,7 @@
     <h3 class="mt0">Добавить город</h3>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
       <input type="hidden" name="action" value="add_city">
       <label>Область
         <select name="area_id" required>
@@ -62,6 +65,7 @@
         <span class="city-pill">{{ c.name }}
           <form method="post" class="inline-form" onsubmit="return confirm('Удалить город {{ c.name }}?')">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
             <input type="hidden" name="action" value="delete_city">
             <input type="hidden" name="city_id" value="{{ c.id }}">
             <button class="pill-x" type="submit" title="Удалить город">×</button>

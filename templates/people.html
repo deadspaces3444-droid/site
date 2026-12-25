@@ -4,7 +4,7 @@
 <h1 class="page-title">Люди</h1>
 <p class="muted">Найдите пользователей по имени или местоположению (регион → область → город).</p>
 
-<form class="filter card" method="get" action="{{ url_for('people') }}">
+<form class="filter card" method="get" action="{{ link('people') }}">
   <div class="grid-4">
     <label>Поиск
       <input type="text" name="q" value="{{ q or '' }}" placeholder="Имя или логин">
@@ -30,7 +30,7 @@
   </div>
   <div class="filter-actions">
     <button class="btn primary" type="submit">Применить</button>
-    <a class="btn ghost" href="{{ url_for('people') }}">Сбросить</a>
+    <a class="btn ghost" href="{{ link('people') }}">Сбросить</a>
   </div>
 </form>
 
@@ -38,17 +38,18 @@
 <div class="user-grid">
   {% for u in users %}
   <div class="user-card card">
-    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ url_for('profile', username=u.username) }}">
+    <a class="avatar lg" style="background:{{ u.avatar_color }}" href="{{ link('profile', username=u.username) }}">
       {{ (u.full_name[:1] if u.full_name else u.username[:1])|upper }}
     </a>
-    <a class="user-name" href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+    <a class="user-name" href="{{ link('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
     <div class="muted small">@{{ u.username }}</div>
     {% if u.location %}<div class="muted small">📍 {{ u.location }}</div>{% endif %}
     {% set st = current_user.friend_status(u) %}
     <div class="user-card-actions">
       {% if st == 'none' %}
-        <form method="post" action="{{ url_for('friend_request', user_id=u.id) }}">
+        <form method="post" action="{{ link('friend_request', user_id=u.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
           <button class="btn ghost sm" type="submit">+ Друг</button>
         </form>
       {% elif st in ('accepted',) %}
@@ -56,8 +57,9 @@
       {% elif st == 'pending_sent' %}
         <span class="badge">Заявка отправлена</span>
       {% elif st == 'pending_received' %}
-        <form method="post" action="{{ url_for('friend_accept', user_id=u.id) }}">
+        <form method="post" action="{{ link('friend_accept', user_id=u.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
           <button class="btn primary sm" type="submit">Принять</button>
         </form>
       {% endif %}
@@ -71,13 +73,14 @@
 {% endblock %}
 {% block scripts %}
 <script>
+  var AUTH_Q = {{ ('?auth=' + auth_token)|tojson if auth_token else '""' }};
   function bindCascading(regionSel, areaSel, citySel, preArea, preCity) {
     function loadAreas(regionId, cb) {
       areaSel.innerHTML = '<option value="">— все —</option>';
       citySel.innerHTML = '<option value="">— все —</option>';
       areaSel.disabled = citySel.disabled = true;
       if (!regionId) return;
-      fetch('/api/areas/' + regionId).then(r => r.json()).then(d => {
+      fetch('/api/areas/' + regionId + AUTH_Q).then(r => r.json()).then(d => {
         d.areas.forEach(a => {
           const o = document.createElement('option');
           o.value = a.id; o.textContent = a.name;
@@ -92,7 +95,7 @@
       citySel.innerHTML = '<option value="">— все —</option>';
       citySel.disabled = true;
       if (!areaId) return;
-      fetch('/api/cities/' + areaId).then(r => r.json()).then(d => {
+      fetch('/api/cities/' + areaId + AUTH_Q).then(r => r.json()).then(d => {
         d.cities.forEach(c => {
           const o = document.createElement('option');
           o.value = c.id; o.textContent = c.name;

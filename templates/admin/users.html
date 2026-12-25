@@ -4,10 +4,10 @@
 <h1 class="page-title">Пользователи</h1>
 
 <nav class="admin-nav">
-  <a class="btn sm" href="{{ url_for('admin_dashboard') }}">Обзор</a>
-  <a class="btn sm primary" href="{{ url_for('admin_users') }}">Пользователи</a>
-  <a class="btn sm" href="{{ url_for('admin_geo') }}">География</a>
-  <a class="btn sm" href="{{ url_for('admin_posts') }}">Посты</a>
+  <a class="btn sm" href="{{ link('admin_dashboard') }}">Обзор</a>
+  <a class="btn sm primary" href="{{ link('admin_users') }}">Пользователи</a>
+  <a class="btn sm" href="{{ link('admin_geo') }}">География</a>
+  <a class="btn sm" href="{{ link('admin_posts') }}">Посты</a>
 </nav>
 
 <div class="card">
@@ -17,7 +17,7 @@
     <tr>
       <td class="muted small">{{ u.id }}</td>
       <td>
-        <a href="{{ url_for('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
+        <a href="{{ link('profile', username=u.username) }}">{{ u.full_name or u.username }}</a>
         {% if u.is_admin %}<span class="badge ok">админ</span>{% endif %}
       </td>
       <td class="muted small">{{ u.email }}</td>
@@ -25,13 +25,15 @@
       <td class="muted small">{{ u.created_at.strftime('%d.%m.%Y') }}</td>
       <td class="actions-cell">
         {% if u.id != current_user.id %}
-        <form method="post" action="{{ url_for('admin_toggle_admin', user_id=u.id) }}">
+        <form method="post" action="{{ link('admin_toggle_admin', user_id=u.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
           <button class="btn sm" type="submit">{{ 'Снять админа' if u.is_admin else 'Сделать админом' }}</button>
         </form>
-        <form method="post" action="{{ url_for('admin_delete_user', user_id=u.id) }}"
+        <form method="post" action="{{ link('admin_delete_user', user_id=u.id) }}"
               onsubmit="return confirm('Удалить пользователя {{ u.username }}? Все его посты и связи будут удалены.')">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
           <button class="btn sm danger" type="submit">Удалить</button>
         </form>
         {% else %}

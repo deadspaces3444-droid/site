@@ -2,13 +2,13 @@
 {% from "_macros.html" import avatar_link %}
 {% block title %}Пост {{ post.id }}{% endblock %}
 {% block content %}
-<a class="back-link" href="{{ url_for('feed') }}">← К ленте</a>
+<a class="back-link" href="{{ link('feed') }}">← К ленте</a>
 
 <article class="post card">
   <div class="post-head">
-    {{ avatar_link(post.author) }}
+    {{ avatar_link(post.author, '', link('profile', username=post.author.username)) }}
     <div>
-      <a class="post-author" href="{{ url_for('profile', username=post.author.username) }}">
+      <a class="post-author" href="{{ link('profile', username=post.author.username) }}">
         {{ post.author.full_name or post.author.username }}
       </a>
       <div class="muted small">{% if post.author.location %}{{ post.author.location }} · {% endif %}{{ post.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
@@ -16,8 +16,9 @@
   </div>
   <p class="post-body">{{ post.body }}</p>
   {% if post.author_id == current_user.id or current_user.is_admin %}
-  <form method="post" action="{{ url_for('delete_post', post_id=post.id) }}" class="post-actions">
+  <form method="post" action="{{ link('delete_post', post_id=post.id) }}" class="post-actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
     <button class="btn danger ghost sm" type="submit">Удалить пост</button>
   </form>
   {% endif %}
@@ -26,8 +27,9 @@
 <h2 class="section-title">Комментарии · {{ comments|length }}</h2>
 
 <div class="card">
-  <form method="post" action="{{ url_for('post_detail', post_id=post.id) }}">
+  <form method="post" action="{{ link('post_detail', post_id=post.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
     <textarea name="body" rows="2" maxlength="1000" placeholder="Написать комментарий..." required></textarea>
     <button class="btn primary" type="submit">Отправить</button>
   </form>
@@ -37,16 +39,17 @@
   {% for c in comments %}
   <div class="comment card">
     <div class="post-head">
-      {{ avatar_link(c.author, 'sm') }}
+      {{ avatar_link(c.author, 'sm', link('profile', username=c.author.username)) }}
       <div>
-        <a class="post-author" href="{{ url_for('profile', username=c.author.username) }}">{{ c.author.full_name or c.author.username }}</a>
+        <a class="post-author" href="{{ link('profile', username=c.author.username) }}">{{ c.author.full_name or c.author.username }}</a>
         <div class="muted small">{{ c.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
       </div>
     </div>
     <p class="post-body">{{ c.body }}</p>
     {% if c.author_id == current_user.id or current_user.is_admin %}
-    <form method="post" action="{{ url_for('delete_comment', comment_id=c.id) }}">
+    <form method="post" action="{{ link('delete_comment', comment_id=c.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
       <button class="btn danger ghost sm" type="submit">Удалить</button>
     </form>
     {% endif %}

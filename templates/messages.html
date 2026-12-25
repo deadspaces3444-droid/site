@@ -7,8 +7,8 @@
 
 {% if threads %}
   {% for t in threads %}
-    <a class="thread-row card" href="{{ url_for('message_thread', user_id=t.user.id) }}">
-      {{ avatar_link(t.user, 'sm') }}
+    <a class="thread-row card" href="{{ link('message_thread', user_id=t.user.id) }}">
+      {{ avatar_link(t.user, 'sm', link('profile', username=t.user.username)) }}
       <div class="thread-info">
         <div class="thread-name">
           {{ t.user.full_name or t.user.username }}

@@ -10,16 +10,16 @@
 {% if current_user.is_authenticated %}
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="{{ url_for('feed') }}">🌐 Города</a>
+      <a class="brand" href="{{ link('feed') }}">🌐 Города</a>
       <nav class="nav">
-        <a href="{{ url_for('feed') }}">Лента</a>
-        <a href="{{ url_for('people') }}">Люди</a>
-        <a href="{{ url_for('friends') }}">Друзья</a>
-        <a href="{{ url_for('messages') }}" class="nav-messages">Сообщения{% if unread_messages %} <span class="nav-badge">{{ unread_messages }}</span>{% endif %}</a>
-        {% if current_user.is_admin %}<a href="{{ url_for('admin_dashboard') }}">Админка</a>{% endif %}
-        <a href="{{ url_for('profile', username=current_user.username) }}">Профиль</a>
-        <a href="{{ url_for('settings') }}">Настройки</a>
-        <a class="logout" href="{{ url_for('logout') }}">Выйти</a>
+        <a href="{{ link('feed') }}">Лента</a>
+        <a href="{{ link('people') }}">Люди</a>
+        <a href="{{ link('friends') }}">Друзья</a>
+        <a href="{{ link('messages') }}" class="nav-messages">Сообщения{% if unread_messages %} <span class="nav-badge">{{ unread_messages }}</span>{% endif %}</a>
+        {% if current_user.is_admin %}<a href="{{ link('admin_dashboard') }}">Админка</a>{% endif %}
+        <a href="{{ link('profile', username=current_user.username) }}">Профиль</a>
+        <a href="{{ link('settings') }}">Настройки</a>
+        <a class="logout" href="{{ link('logout') }}">Выйти</a>
       </nav>
     </div>
   </header>

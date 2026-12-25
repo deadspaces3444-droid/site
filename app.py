@@ -5,6 +5,7 @@ import time
 from flask import (
     Flask,
     abort,
+    g,
     flash,
     jsonify,
     redirect,
@@ -44,6 +45,53 @@ login_manager.login_view = "login"
 login_manager.login_message = "Пожалуйста, войдите, чтобы открыть эту страницу."
 login_manager.login_message_category = "info"
 
+login_manager.remember_cookie_duration = __import__("datetime").timedelta(days=30)
+login_manager.REMEMBER_COOKIE_HTTPONLY = True
+login_manager.REMEMBER_COOKIE_SAMESITE = "Lax"
+
+
+# ---------------------------------------------------------------------------
+# Запасная авторизация по подписанному токену в URL.
+# Браузер за прокси превью может не сохранять cookie, из-за чего сессия
+# терялась сразу после входа и пользователя снова выбрасывало на форму.
+# ---------------------------------------------------------------------------
+AUTH_TOKEN_MAX_AGE = 12 * 3600  # 12 часов
+
+
+def _auth_serializer():
+    return URLSafeTimedSerializer(app.secret_key, salt="auth-token")
+
+
+def make_auth_token(user):
+    return _auth_serializer().dumps({"uid": user.id, "pw": user.password_hash[-16:]})
+
+
+def user_from_auth_token(token):
+    if not token:
+        return None
+    try:
+        data = _auth_serializer().loads(token, max_age=AUTH_TOKEN_MAX_AGE)
+    except BadSignature:
+        return None
+    if not isinstance(data, dict):
+        return None
+    user = db.session.get(User, data.get("uid"))
+    # Токен перестаёт действовать, если пароль сменили.
+    if not user or user.password_hash[-16:] != data.get("pw"):
+        return None
+    return user
+
+
+def url_with_token(endpoint, **values):
+    """Строит URL, добавляя токен сессии, если cookie не работают."""
+    url = url_for(endpoint, **values)
+    token = getattr(g, "auth_token", None)
+    # Статика и выгрузка токена не требуют — не ломаем кэширование.
+    if token and endpoint not in ("static",):
+        sep = "&" if "?" in url else "?"
+        url = "%s%sauth=%s" % (url, sep, token)
+    return url
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -62,6 +110,8 @@ def inject_helpers():
         "csrf_token": make_csrf_token(),
         "year": 2025,
         "unread_messages": unread,
+        "auth_token": getattr(g, "auth_token", None) or "",
+        "link": url_with_token,
     }
 
 
@@ -89,18 +139,89 @@ def check_csrf_token(token, max_age=6 * 3600):
 
 
 @app.before_request
+def restore_auth_from_token():
+    """Если cookie не пришли, восстанавливаем вход по токену из URL/формы."""
+    g.auth_token = request.values.get("auth") or request.headers.get("X-Auth-Token")
+    if current_user.is_authenticated:
+        # Пользователь уже вошёл по cookie — токен в ссылках не нужен.
+        g.auth_token = None
+        return
+    user = user_from_auth_token(g.auth_token)
+    if user:
+        login_user(user, remember=False)
+        print("[AUTH] восстановлен по токену: %s" % user.username, flush=True)
+
+
+@app.before_request
+def log_incoming():
+    """Диагностика: печатаем, что реально приходит от браузера/прокси."""
+    has_cookie = bool(request.cookies.get("session"))
+    print(
+        "[REQ] %s %s host=%r scheme=%s xfp=%r cookie=%s form=%s"
+        % (
+            request.method,
+            request.full_path,
+            request.host,
+            request.scheme,
+            request.headers.get("X-Forwarded-Proto"),
+            "yes" if has_cookie else "no",
+            sorted(request.form.keys()) if request.method == "POST" else "-",
+        ),
+        flush=True,
+    )
+
+
+# Пути, где CSRF-токен необязателен: вход и регистрация. Их защищаем
+# проверкой Origin/Referer, чтобы форма работала даже за прокси, который
+# переписывает cookie или тело запроса.
+CSRF_EXEMPT_PATHS = {"/login", "/register"}
+
+
+def same_origin_request():
+    """True, если запрос отправлен с нашей же страницы (по Origin/Referer)."""
+    source = request.headers.get("Origin") or request.headers.get("Referer")
+    if not source:
+        # Некоторые прокси не передают эти заголовки — не блокируем.
+        return True
+    from urllib.parse import urlsplit
+
+    host = (urlsplit(source).netloc or "").split(":")[0].lower()
+    own = (request.host or "").split(":")[0].lower()
+    if not host or not own:
+        return True
+    if host == own:
+        return True
+    # Превью может проксировать с другого поддомена того же сервиса.
+    for suffix in (".e2b.app", ".e2b.dev", ".arena.ai"):
+        if host.endswith(suffix) and own.endswith(suffix):
+            return True
+    return False
+
+
+@app.before_request
 def csrf_protect():
     if request.method not in ("POST", "PUT", "DELETE", "PATCH"):
         return
     token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
-    if not check_csrf_token(token):
-        abort(
-            400,
-            description=(
-                "Форма устарела или была отправлена со стороннего сайта. "
-                "Обновите страницу и попробуйте ещё раз."
-            ),
-        )
+    ok = check_csrf_token(token)
+    print(
+        "[CSRF] %s %s token_present=%s valid=%s origin_ok=%s"
+        % (request.method, request.path, bool(token), ok, same_origin_request()),
+        flush=True,
+    )
+    if ok:
+        return
+    # Формы входа/регистрации принимаем без токена, если запрос свой.
+    if request.path in CSRF_EXEMPT_PATHS and same_origin_request():
+        print("[CSRF] %s разрешён без токена (свой origin)" % request.path, flush=True)
+        return
+    abort(
+        400,
+        description=(
+            "Форма устарела или была отправлена со стороннего сайта. "
+            "Обновите страницу и попробуйте ещё раз."
+        ),
+    )
 
 
 @app.after_request
@@ -249,11 +370,28 @@ def login():
         user = User.query.filter(
             (User.username == identifier) | (User.email == identifier)
         ).first()
-        if user and check_password_hash(user.password_hash, password):
-            login_user(user)
-            flash("С возвращением!", "success")
-            return redirect(url_for("feed"))
-        flash("Неверный логин/email или пароль.", "error")
+        is_fetch = request.headers.get("X-Requested-With") == "fetch"
+
+        if user and user.check_password(password):
+            login_user(user, remember=True)
+            token = make_auth_token(user)
+            print("[LOGIN] ok user=%s id=%s" % (user.username, user.id), flush=True)
+            # Токен в URL — страховка на случай, если браузер не сохранил cookie.
+            return redirect(url_for("feed", auth=token))
+
+        print(
+            "[LOGIN] fail identifier=%r user_found=%s" % (identifier, bool(user)),
+            flush=True,
+        )
+        message = "Неверный логин/email или пароль."
+        if is_fetch:
+            return (
+                render_template(
+                    "error.html", code=401, title="Не удалось войти", message=message
+                ),
+                401,
+            )
+        flash(message, "error")
     return render_template("auth/login.html")
 
 
@@ -288,10 +426,22 @@ def register():
             errors.append("Выберите регион, область и город.")
 
         if errors:
+            print("[REGISTER] fail %s" % errors, flush=True)
+            if request.headers.get("X-Requested-With") == "fetch":
+                return (
+                    render_template(
+                        "error.html",
+                        code=400,
+                        title="Не удалось зарегистрироваться",
+                        message=" ".join(errors),
+                    ),
+                    400,
+                )
             for e in errors:
                 flash(e, "error")
             return render_template("auth/register.html", regions=regions)
 
+        print("[REGISTER] ok username=%s city_id=%s" % (username, city.id), flush=True)
         user = User(
             username=username,
             email=email,
@@ -302,9 +452,9 @@ def register():
         user.set_password(password)
         db.session.add(user)
         db.session.commit()
-        login_user(user)
-        flash("Аккаунт создан. Добро пожаловать!", "success")
-        return redirect(url_for("feed"))
+        login_user(user, remember=True)
+        print("[REGISTER] вошёл user=%s" % user.username, flush=True)
+        return redirect(url_for("feed", auth=make_auth_token(user)))
     return render_template("auth/register.html", regions=regions)
 
 

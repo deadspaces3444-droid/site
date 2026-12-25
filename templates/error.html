@@ -5,10 +5,10 @@
   <h1>{{ code }} · {{ title }}</h1>
   <p class="muted">{{ message }}</p>
   {% if current_user.is_authenticated %}
-    <a class="btn primary" href="{{ url_for('feed') }}">На главную</a>
+    <a class="btn primary" href="{{ link('feed') }}">На главную</a>
   {% else %}
-    <a class="btn primary" href="{{ url_for('login') }}">Перейти ко входу</a>
-    <a class="btn" href="{{ url_for('register') }}">Регистрация</a>
+    <a class="btn primary" href="{{ link('login') }}">Перейти ко входу</a>
+    <a class="btn" href="{{ link('register') }}">Регистрация</a>
   {% endif %}
 </div>
 {% endblock %}

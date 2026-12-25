@@ -3,11 +3,11 @@
 {% block title %}Диалог с {{ other.full_name or other.username }}{% endblock %}
 {% block content %}
 <div class="thread-header card">
-  <a class="back-link" href="{{ url_for('messages') }}">← Все диалоги</a>
+  <a class="back-link" href="{{ link('messages') }}">← Все диалоги</a>
   <div class="post-head" style="margin:0">
-    {{ avatar_link(other) }}
+    {{ avatar_link(other, '', link('profile', username=other.username)) }}
     <div>
-      <a class="post-author" href="{{ url_for('profile', username=other.username) }}">{{ other.full_name or other.username }}</a>
+      <a class="post-author" href="{{ link('profile', username=other.username) }}">{{ other.full_name or other.username }}</a>
       {% if other.location %}<div class="muted small">{{ other.location }}</div>{% endif %}
     </div>
   </div>
@@ -30,8 +30,9 @@
 </div>
 
 <div class="card">
-  <form method="post" action="{{ url_for('message_thread', user_id=other.id) }}" class="chat-form">
+  <form method="post" action="{{ link('message_thread', user_id=other.id) }}" class="chat-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="auth" value="{{ auth_token }}">
     <textarea name="body" rows="2" maxlength="2000" placeholder="Ваше сообщение..." required></textarea>
     <button class="btn primary" type="submit">Отправить</button>
   </form>
