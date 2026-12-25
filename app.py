@@ -1,5 +1,6 @@
 import os
 import secrets
+import time
 
 from flask import (
     Flask,
@@ -19,6 +20,7 @@ from flask_login import (
     login_user,
     logout_user,
 )
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
@@ -30,6 +32,11 @@ app = Flask(__name__)
 app.config.from_object(Config)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 МБ на загрузку
 UPLOAD_DIR = os.path.join(app.root_path, "static", "uploads", "avatars")
+
+# За обратным прокси (превью) доверяем заголовкам X-Forwarded-*
+from werkzeug.middleware.proxy_fix import ProxyFix  # noqa: E402
+
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 db.init_app(app)
 login_manager.init_app(app)
@@ -48,25 +55,105 @@ def load_user(user_id):
 
 @app.context_processor
 def inject_helpers():
-    if "csrf_token" not in session:
-        session["csrf_token"] = secrets.token_hex(16)
     unread = 0
     if current_user.is_authenticated:
         unread = current_user.unread_count()
     return {
-        "csrf_token": session["csrf_token"],
+        "csrf_token": make_csrf_token(),
         "year": 2025,
         "unread_messages": unread,
     }
+
+
+def _serializer():
+    return URLSafeTimedSerializer(app.secret_key, salt="csrf-token")
+
+
+def make_csrf_token():
+    """CSRF-токен, подписанный секретным ключом приложения.
+
+    Токен не хранится в cookie-сессии, поэтому формы работают даже если
+    браузер не сохраняет/не возвращает cookie (например, за прокси превью).
+    """
+    return _serializer().dumps({"t": secrets.token_hex(8), "ts": int(time.time())})
+
+
+def check_csrf_token(token, max_age=6 * 3600):
+    if not token:
+        return False
+    try:
+        data = _serializer().loads(token, max_age=max_age)
+    except BadSignature:
+        return False
+    return isinstance(data, dict) and "t" in data
 
 
 @app.before_request
 def csrf_protect():
     if request.method not in ("POST", "PUT", "DELETE", "PATCH"):
         return
-    token = session.get("csrf_token")
-    if not token or token != request.form.get("csrf_token"):
-        abort(400)
+    token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
+    if not check_csrf_token(token):
+        abort(
+            400,
+            description=(
+                "Форма устарела или была отправлена со стороннего сайта. "
+                "Обновите страницу и попробуйте ещё раз."
+            ),
+        )
+
+
+@app.after_request
+def make_redirects_relative(response):
+    """Делает заголовок Location относительным.
+
+    За обратным прокси (превью) браузер пользователя не имеет доступа к
+    127.0.0.1:5000, поэтому абсолютные редиректы ломают навигацию.
+    """
+    location = response.headers.get("Location")
+    if location and response.status_code in (301, 302, 303, 307, 308):
+        from urllib.parse import urlsplit, urlunsplit
+
+        parts = urlsplit(location)
+        if parts.scheme in ("http", "https") and parts.netloc:
+            relative = urlunsplit(("", "", parts.path or "/", parts.query, parts.fragment))
+            response.headers["Location"] = relative
+    # Страницы с формами и редиректы не должны кэшироваться прокси:
+    # иначе пользователь получит устаревший CSRF-токен и "Bad Request".
+    if "text/html" in (response.headers.get("Content-Type") or ""):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.before_request
+def check_host_header():
+    """Защита от подмены Host, но без поломки превью-доменов Arena.
+
+    Разрешаем localhost/127.0.0.1, внутреннюю сеть и домены превью.
+    """
+    host = (request.host or "").split(":")[0].lower()
+    if not host:
+        return
+    allowed_suffixes = (
+        "localhost",
+        "127.0.0.1",
+        "0.0.0.0",
+        ".e2b.app",
+        ".e2b.dev",
+        ".arena.ai",
+        ".are.na",
+    )
+    allowed_exact = {"localhost", "127.0.0.1", "0.0.0.0"}
+    if host in allowed_exact or host.endswith(allowed_suffixes):
+        return
+    # Приватные сети песочницы (10.x, 172.16-31.x, 192.168.x) — ок.
+    parts = host.split(".")
+    if len(parts) == 4 and all(p.isdigit() for p in parts):
+        a, b = int(parts[0]), int(parts[1])
+        if a == 10 or (a == 172 and 16 <= b <= 31) or (a == 192 and b == 168):
+            return
+    abort(400, description="Недопустимый заголовок Host: %s" % host)
 
 
 # ---------------------------------------------------------------------------
@@ -651,6 +738,56 @@ def friend_remove(user_id):
 
 
 # ---------------------------------------------------------------------------
+# Обработчики ошибок
+# ---------------------------------------------------------------------------
+ERROR_TITLES = {
+    400: "Некорректный запрос",
+    403: "Доступ запрещён",
+    404: "Страница не найдена",
+    413: "Слишком большой файл",
+    500: "Ошибка сервера",
+}
+
+
+def render_error(code, message=None):
+    description = message
+    if not description:
+        description = (
+            "Обновите страницу и попробуйте ещё раз. Если ошибка повторяется, "
+            "очистите cookie для этого сайта."
+        )
+    return (
+        render_template(
+            "error.html",
+            code=code,
+            title=ERROR_TITLES.get(code, "Ошибка"),
+            message=description,
+        ),
+        code,
+    )
+
+
+@app.errorhandler(400)
+def handle_400(e):
+    return render_error(400, getattr(e, "description", None))
+
+
+@app.errorhandler(403)
+def handle_403(e):
+    return render_error(403, "У вас нет прав для этого действия.")
+
+
+@app.errorhandler(404)
+def handle_404(e):
+    return render_error(404, "Такой страницы нет или она была удалена.")
+
+
+@app.errorhandler(413)
+def handle_413(e):
+    return render_error(413, "Файл слишком большой — максимум 5 МБ.")
+
+
+# ---------------------------------------------------------------------------
 # Запуск
 # ---------------------------------------------------------------------------
 with app.app_context():
@@ -658,4 +795,14 @@ with app.app_context():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    # Режим разработки: FLASK_DEBUG=1 python app.py
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "5000"))
+    if debug:
+        app.run(host=host, port=port, debug=True, threaded=True)
+    else:
+        # production-сервер: стабильно работает за прокси превью
+        from waitress import serve
+
+        serve(app, host=host, port=port, threads=8, ident="Goroda")

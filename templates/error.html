@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — {{ title }}{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <h1>{{ code }} · {{ title }}</h1>
+  <p class="muted">{{ message }}</p>
+  {% if current_user.is_authenticated %}
+    <a class="btn primary" href="{{ url_for('feed') }}">На главную</a>
+  {% else %}
+    <a class="btn primary" href="{{ url_for('login') }}">Перейти ко входу</a>
+    <a class="btn" href="{{ url_for('register') }}">Регистрация</a>
+  {% endif %}
+</div>
+{% endblock %}

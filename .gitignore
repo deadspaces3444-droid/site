@@ -3,3 +3,4 @@ __pycache__/
 app.db
 static/uploads/avatars/*
 !static/uploads/avatars/.gitkeep
+.secret_key
